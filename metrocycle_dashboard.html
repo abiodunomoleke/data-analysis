@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MetroCycle AI Model Risk Governance Dashboard</title>
+  
+  <!-- Tailwind CSS v4 Browser CDN -->
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+  
+  <!-- React & ReactDOM (UMD Production Builds) -->
+  <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  
+  <script crossorigin src="https://unpkg.com/react-is@18.2.0/umd/react-is.production.min.js"></script>
+  <!-- Prop-Types (Required by Recharts UMD) -->
+  <script crossorigin src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+  
+  <!-- Recharts (UMD Build) -->
+  <script crossorigin src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+
+  <style>
+    @media print {
+      body { background-color: #ffffff !important; }
+      header, nav, section.bg-white.rounded-xl.border.border-slate-200.p-4 { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <div id="root"></div>
+
+  <script>const {
+  useState,
+  useMemo,
+  useEffect
+} = React;
+const {
+  LineChart,
+  Line,
+  BarChart,
+  Bar,
+  ScatterChart,
+  Scatter,
+  XAxis,
+  YAxis,
+  ZAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  ReferenceLine,
+  ReferenceArea,
+  Cell,
+  ComposedChart,
+  Area
+} = Recharts;
+
+// ---- Inline SVG icons (no external icon library needed) ----
+const makeIcon = children => function Icon({
+  className = '',
+  ...rest
+}) {
+  return React.createElement('svg', Object.assign({
+    xmlns: 'http://www.w3.org/2000/svg',
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    className,
+    'aria-hidden': true
+  }, rest), ...children.map((d, i) => typeof d === 'string' ? React.createElement('path', {
+    key: i,
+    d
+  }) : React.createElement(d[0], Object.assign({
+    key: i
+  }, d[1]))));
+};
+const ShieldAlert = makeIcon(['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z', 'M12 8v4', 'M12 16h.01']);
+const ShieldCheck = makeIcon(['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z', 'm9 12 2 2 4-4']);
+const AlertTriangle = makeIcon(['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01']);
+const Activity = makeIcon(['M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2']);
+const CloudOff = makeIcon(['m2 2 20 20', 'M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193', 'M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07']);
+const CloudSun = makeIcon(['M12 2v2', 'm4.93 4.93 1.41 1.41', 'M20 12h2', 'm19.07 4.93-1.41 1.41', 'M15.947 12.65a4 4 0 0 0-5.925-4.128', 'M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z']);
+const Calendar = makeIcon(['M8 2v4', 'M16 2v4', ['rect', {
+  width: 18,
+  height: 18,
+  x: 3,
+  y: 4,
+  rx: 2
+}], 'M3 10h18']);
+const Lock = makeIcon([['rect', {
+  width: 18,
+  height: 11,
+  x: 3,
+  y: 11,
+  rx: 2,
+  ry: 2
+}], 'M7 11V7a5 5 0 0 1 10 0v4']);
+const Unlock = makeIcon([['rect', {
+  width: 18,
+  height: 11,
+  x: 3,
+  y: 11,
+  rx: 2,
+  ry: 2
+}], 'M7 11V7a5 5 0 0 1 9.9-1']);
+const FileText = makeIcon(['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M10 9H8', 'M16 13H8', 'M16 17H8']);
+const TableIcon = makeIcon(['M12 3v18', ['rect', {
+  width: 18,
+  height: 18,
+  x: 3,
+  y: 3,
+  rx: 2
+}], 'M3 9h18', 'M3 15h18']);
+const BarChart3 = makeIcon(['M3 3v18h18', 'M18 17V9', 'M13 17V5', 'M8 17v-3']);
+const CheckCircle2 = makeIcon([['circle', {
+  cx: 12,
+  cy: 12,
+  r: 10
+}], 'm9 12 2 2 4-4']);
+const XCircle = makeIcon([['circle', {
+  cx: 12,
+  cy: 12,
+  r: 10
+}], 'm15 9-6 6', 'm9 9 6 6']);
+const Clock = makeIcon([['circle', {
+  cx: 12,
+  cy: 12,
+  r: 10
+}], 'M12 6v6l4 2']);
+const Users = makeIcon(['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', ['circle', {
+  cx: 9,
+  cy: 7,
+  r: 4
+}], 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75']);
+const Download = makeIcon(['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3']);
+const Search = makeIcon([['circle', {
+  cx: 11,
+  cy: 11,
+  r: 8
+}], 'm21 21-4.3-4.3']);
+const ChevronLeft = makeIcon(['m15 18-6-6 6-6']);
+const ChevronRight = makeIcon(['m9 18 6-6-6-6']);
+const Info = makeIcon([['circle', {
+  cx: 12,
+  cy: 12,
+  r: 10
+}], 'M12 16v-4', 'M12 8h.01']);
+const ArrowUpRight = makeIcon(['M7 7h10v10', 'M7 17 17 7']);
+const ArrowDownRight = makeIcon(['m7 7 10 10', 'M17 7v10H7']);
+const Printer = makeIcon(['M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2', 'M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6', ['rect', {
+  x: 6,
+  y: 14,
+  width: 12,
+  height: 8,
+  rx: 1
+}]]);
+const Sliders = makeIcon(['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3', 'M1 14h6', 'M9 8h6', 'M17 16h6']);
+
+// ============================================================================
+// 1. DETERMINISTIC PRNG & SYNTHETIC DATA ENGINE (24 WEEKS / 168 DAYS)
+// ============================================================================
+
+/**
+ * Deterministic Mulberry32 PRNG so synthetic dataset is reproducible,
+ * auditable, and strictly offline.
+ */
+function createSeededRandom(seed) {
+  let a = seed >>> 0;
+  return function () {
+    let t = a += 0x6d2b79f5;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Box-Muller normal distribution generator using seeded uniform PRNG
+ */
+function randomNormal(rng, mean = 0, std = 1) {
+  const u1 = Math.max(1e-7, rng());
+  const u2 = rng();
+  const z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+  return z0 * std + mean;
+}
+
+/**
+ * Generates 168 days (24 weeks) of operational telemetry for MetroCycle:
+ * - Weeks 1–10: Training & Baseline Validation Window (Frozen Model fitted here)
+ * - Weeks 11–15: Stable Production Window (Out-of-time validation; normal regime)
+ * - Weeks 16–18: Covariate Shift / Input Anomaly Only (Heatwave + Weather API outage;
+ *   underlying relationship holds, testing "input shift != model degradation")
+ * - Weeks 19–24: Concept Drift / Commuting Pattern Shift (New Metro Rail Line + Hybrid
+ *   Work shift alters weekday elasticity; Frozen Model degrades sharply)
+ */
+function generateMetroCycleDataset() {
+  const rng = createSeededRandom(20261125);
+  const startDate = new Date(Date.UTC(2026, 3, 6)); // Monday, April 6, 2026
+  const records = [];
+
+  // True baseline weights (Weeks 1–18):
+  // Rentals = Intercept + TempEffect + PrecipPenalty + CommuterBoost (Weekdays) + LeisureBoost (Weekends)
+  // Frozen Regression Model (trained on Weeks 1-10, locked at T-1 18:00 UTC):
+  const frozenWeights = {
+    intercept: 185,
+    tempSlope: 11.2,
+    // per °C above 10°C
+    precipPenalty: -18.5,
+    // per mm forecast rain
+    weekdayCommute: 145,
+    // strong weekday commuter demand
+    weekendLeisure: 95,
+    // moderate weekend leisure demand
+    fridayBoost: 25
+  };
+  for (let dayIdx = 0; dayIdx < 168; dayIdx++) {
+    const week = Math.floor(dayIdx / 7) + 1;
+    const dayOfWeek = dayIdx % 7; // 0 = Mon, 1 = Tue, ..., 5 = Sat, 6 = Sun
+    const isWeekend = dayOfWeek >= 5;
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const dayName = dayNames[dayOfWeek];
+    const dateObj = new Date(startDate.getTime() + dayIdx * 86400000);
+    const dateStr = dateObj.toISOString().split('T')[0];
+
+    // Determine operational regime
+    let regime = 'Training (W1–W10)';
+    let regimeCode = 'TRAIN';
+    if (week >= 11 && week <= 15) {
+      regime = 'Stable Production (W11–W15)';
+      regimeCode = 'STABLE';
+    } else if (week >= 16 && week <= 18) {
+      regime = 'Input Shift Only (W16–W18)';
+      regimeCode = 'INPUT_SHIFT';
+    } else if (week >= 19) {
+      regime = 'Concept Drift (W19–W24)';
+      regimeCode = 'CONCEPT_DRIFT';
+    }
+
+    // Seasonal temperature curve (°C) + heatwave spike in Weeks 16-18
+    const seasonalBase = 14 + 8 * Math.sin(dayIdx / 168 * Math.PI * 0.85);
+    const heatwaveBoost = regimeCode === 'INPUT_SHIFT' ? 7.8 + randomNormal(rng, 0, 1.2) : 0;
+    const trueTempForecast = Number((seasonalBase + heatwaveBoost + randomNormal(rng, 0, 2.3)).toFixed(1));
+
+    // Precipitation forecast (mm) - available at 18:00 UTC T-1
+    const rainChance = rng();
+    const truePrecipForecast = rainChance < 0.24 ? Number(Math.max(0.5, randomNormal(rng, 4.5, 2.8)).toFixed(1)) : 0.0;
+
+    // Weather API Telemetry Missingness (T-1 18:00 UTC ingestion pipeline)
+    // Baseline missingness ~5%, spikes to ~38% during Week 16-18 API outage/heatwave telemetry issue
+    const missingProb = regimeCode === 'INPUT_SHIFT' ? 0.38 : regimeCode === 'CONCEPT_DRIFT' ? 0.08 : 0.05;
+    const isWeatherMissing = rng() < missingProb;
+
+    // When weather is missing at 18:00 UTC T-1, pipeline falls back to 7-day rolling seasonal average
+    const ingestedTemp = isWeatherMissing ? Number((seasonalBase - 1.5).toFixed(1)) : trueTempForecast;
+    const ingestedPrecip = isWeatherMissing ? 0.0 : truePrecipForecast;
+
+    // Generate Observed Rentals (Ground Truth realized at end of T+0)
+    let observedRentals;
+    const noise = randomNormal(rng, 0, 24);
+    if (regimeCode !== 'CONCEPT_DRIFT') {
+      // Weeks 1–18: Structural relationship between weather, weekday, and demand remains intact!
+      // Even during the Week 16-18 heatwave (covariate shift), linear elasticity holds well.
+      const trueExpected = 182 + 11.4 * Math.max(0, trueTempForecast - 10) - 19.0 * truePrecipForecast + (isWeekend ? 98 : 148) + (dayOfWeek === 4 ? 22 : 0);
+      observedRentals = Math.round(Math.max(60, trueExpected + noise));
+    } else {
+      // Weeks 19–24: CONCEPT DRIFT!
+      // A new rapid transit rail line opens + major local employers adopt Tue/Thu remote policy.
+      // Weekday commuter demand drops sharply (-115 rentals/day), while weekend leisure demand surges (+55).
+      const hybridRemoteDip = dayOfWeek === 1 || dayOfWeek === 3 ? -35 : 0;
+      const driftedExpected = 182 + 11.4 * Math.max(0, trueTempForecast - 10) - 19.0 * truePrecipForecast + (isWeekend ? 155 : 32 + hybridRemoteDip) + (dayOfWeek === 4 ? 10 : 0);
+      observedRentals = Math.round(Math.max(55, driftedExpected + randomNormal(rng, 0, 26)));
+    }
+
+    // Frozen Model Prediction (computed strictly at T-1 18:00 UTC using ingested weather)
+    const frozenPredRaw = frozenWeights.intercept + frozenWeights.tempSlope * Math.max(0, ingestedTemp - 10) + frozenWeights.precipPenalty * ingestedPrecip + (isWeekend ? frozenWeights.weekendLeisure : frozenWeights.weekdayCommute) + (dayOfWeek === 4 ? frozenWeights.fridayBoost : 0);
+    const frozenPred = Math.round(Math.max(50, frozenPredRaw));
+
+    // Simple Previous-Week Naive Baseline (Same day-of-week observed rentals from T-7)
+    // For Week 1 (days 0..6), use historical prior-month day-of-week average
+    let naivePred;
+    if (dayIdx >= 7) {
+      naivePred = records[dayIdx - 7].observedRentals;
+    } else {
+      naivePred = isWeekend ? 360 : 415;
+    }
+    const frozenAbsError = Math.abs(observedRentals - frozenPred);
+    const frozenSignedError = frozenPred - observedRentals; // Positive = Over-prediction (over-staffing)
+    const naiveAbsError = Math.abs(observedRentals - naivePred);
+    records.push({
+      id: dayIdx + 1,
+      date: dateStr,
+      week,
+      dayOfWeek,
+      dayName,
+      dayType: isWeekend ? 'Weekend' : 'Weekday',
+      regime,
+      regimeCode,
+      trueTempForecast,
+      ingestedTemp,
+      truePrecipForecast,
+      ingestedPrecip,
+      isWeatherMissing,
+      observedRentals,
+      frozenPred,
+      naivePred,
+      frozenAbsError,
+      frozenSignedError,
+      naiveAbsError
+    });
+  }
+  return records;
+}
+
+// ============================================================================
+// 2. MAIN APPLICATION COMPONENT
+// ============================================================================
+
+function App() {
+  // Generate deterministic 24-week dataset once
+  const allRecords = useMemo(() => generateMetroCycleDataset(), []);
+
+  // Live per-regime statistics (drives banner + memo so text can never contradict the data)
+  const regimeStats = useMemo(() => {
+    const calc = fn => {
+      const rows = allRecords.filter(fn);
+      const n = rows.length || 1;
+      const f = rows.reduce((a, r) => a + r.frozenAbsError, 0) / n;
+      const nv = rows.reduce((a, r) => a + r.naiveAbsError, 0) / n;
+      const m = rows.filter(r => r.isWeatherMissing).length / n * 100;
+      const bias = rows.reduce((a, r) => a + r.frozenSignedError, 0) / n;
+      const weeks = {};
+      rows.forEach(r => {
+        weeks[r.week] = weeks[r.week] || {
+          s: 0,
+          c: 0
+        };
+        weeks[r.week].s += r.frozenAbsError;
+        weeks[r.week].c += 1;
+      });
+      const weekMAEs = Object.values(weeks).map(w => w.s / w.c);
+      return {
+        f: f.toFixed(1),
+        nv: nv.toFixed(1),
+        miss: m.toFixed(1),
+        bias: bias.toFixed(1),
+        beat: ((nv - f) / nv * 100).toFixed(0),
+        minW: Math.min(...weekMAEs).toFixed(0),
+        maxW: Math.max(...weekMAEs).toFixed(0),
+        breachWeeks: weekMAEs.filter(x => x > 55).length,
+        nWeeks: weekMAEs.length
+      };
+    };
+    return {
+      train: calc(r => r.regimeCode === 'TRAIN'),
+      stable: calc(r => r.regimeCode === 'STABLE'),
+      input: calc(r => r.regimeCode === 'INPUT_SHIFT'),
+      drift: calc(r => r.regimeCode === 'CONCEPT_DRIFT'),
+      driftWeekday: calc(r => r.regimeCode === 'CONCEPT_DRIFT' && r.dayType === 'Weekday')
+    };
+  }, [allRecords]);
+
+  // Navigation Tabs
+  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'triggers' | 'memo' | 'explorer'
+
+  // Global Dashboard Filters
+  const [regimeFilter, setRegimeFilter] = useState('OUT_OF_TIME'); // 'OUT_OF_TIME' | 'ALL' | 'STABLE' | 'INPUT_SHIFT' | 'CONCEPT_DRIFT'
+  const [dayTypeFilter, setDayTypeFilter] = useState('ALL'); // 'ALL' | 'Weekday' | 'Weekend'
+  const [weatherFilter, setWeatherFilter] = useState('ALL'); // 'ALL' | 'COMPLETE' | 'MISSING'
+
+  // Pre-Registered Governance Threshold Control (Locked at 55 MAE by default per MRM best practice)
+  const [maeThreshold, setMaeThreshold] = useState(55);
+  const [isThresholdLocked, setIsThresholdLocked] = useState(true);
+
+  // Explorer Table State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const rowsPerPage = 14;
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [regimeFilter, dayTypeFilter, weatherFilter, searchQuery]);
+
+  // Filtered Daily Records
+  const filteredRecords = useMemo(() => {
+    return allRecords.filter(row => {
+      // Regime filter
+      if (regimeFilter === 'OUT_OF_TIME' && row.week < 11) return false;
+      if (regimeFilter === 'STABLE' && row.regimeCode !== 'STABLE') return false;
+      if (regimeFilter === 'INPUT_SHIFT' && row.regimeCode !== 'INPUT_SHIFT') return false;
+      if (regimeFilter === 'CONCEPT_DRIFT' && row.regimeCode !== 'CONCEPT_DRIFT') return false;
+
+      // Day Type filter
+      if (dayTypeFilter !== 'ALL' && row.dayType !== dayTypeFilter) return false;
+
+      // Weather completeness filter
+      if (weatherFilter === 'COMPLETE' && row.isWeatherMissing) return false;
+      if (weatherFilter === 'MISSING' && !row.isWeatherMissing) return false;
+      return true;
+    });
+  }, [allRecords, regimeFilter, dayTypeFilter, weatherFilter]);
+
+  // Weekly Aggregated Metrics (for charts & breach calculations)
+  const weeklyMetrics = useMemo(() => {
+    const groups = new Map();
+    filteredRecords.forEach(r => {
+      if (!groups.has(r.week)) {
+        groups.set(r.week, {
+          week: r.week,
+          weekLabel: `W${r.week}`,
+          regime: r.regime,
+          regimeCode: r.regimeCode,
+          count: 0,
+          frozenErrSum: 0,
+          naiveErrSum: 0,
+          signedErrSum: 0,
+          missingCount: 0,
+          completeErrSum: 0,
+          completeCount: 0,
+          missingErrSum: 0
+        });
+      }
+      const g = groups.get(r.week);
+      g.count += 1;
+      g.frozenErrSum += r.frozenAbsError;
+      g.naiveErrSum += r.naiveAbsError;
+      g.signedErrSum += r.frozenSignedError;
+      if (r.isWeatherMissing) {
+        g.missingCount += 1;
+        g.missingErrSum += r.frozenAbsError;
+      } else {
+        g.completeCount += 1;
+        g.completeErrSum += r.frozenAbsError;
+      }
+    });
+    return Array.from(groups.values()).sort((a, b) => a.week - b.week).map(g => {
+      const frozenMAE = g.count > 0 ? Number((g.frozenErrSum / g.count).toFixed(1)) : 0;
+      const naiveMAE = g.count > 0 ? Number((g.naiveErrSum / g.count).toFixed(1)) : 0;
+      const meanBias = g.count > 0 ? Number((g.signedErrSum / g.count).toFixed(1)) : 0;
+      const missingPct = g.count > 0 ? Number((g.missingCount / g.count * 100).toFixed(1)) : 0;
+      const completeMAE = g.completeCount > 0 ? Number((g.completeErrSum / g.completeCount).toFixed(1)) : null;
+      const missingMAE = g.missingCount > 0 ? Number((g.missingErrSum / g.missingCount).toFixed(1)) : null;
+      return {
+        ...g,
+        frozenMAE,
+        naiveMAE,
+        meanBias,
+        missingPct,
+        completeMAE,
+        missingMAE,
+        isBreach: frozenMAE > maeThreshold
+      };
+    });
+  }, [filteredRecords, maeThreshold]);
+
+  // 3 Hero KPI Calculations
+  const kpiSummary = useMemo(() => {
+    const n = filteredRecords.length;
+    if (n === 0) {
+      return {
+        frozenMAE: 0,
+        naiveMAE: 0,
+        skillVsNaive: 0,
+        breachWeeks: 0,
+        totalWeeks: 0,
+        breachRate: 0,
+        status: 'NO_DATA',
+        missingPct: 0,
+        missingCount: 0,
+        completeMAE: 0,
+        missingMAE: 0,
+        missingPenalty: 0
+      };
+    }
+    const totalFrozenErr = filteredRecords.reduce((acc, r) => acc + r.frozenAbsError, 0);
+    const totalNaiveErr = filteredRecords.reduce((acc, r) => acc + r.naiveAbsError, 0);
+    const frozenMAE = totalFrozenErr / n;
+    const naiveMAE = totalNaiveErr / n;
+
+    // Positive skill = Frozen Model beats Naive Baseline; Negative = Frozen Model is worse than Naive
+    const skillVsNaive = naiveMAE > 0 ? (naiveMAE - frozenMAE) / naiveMAE * 100 : 0;
+
+    // Weekly Trigger Breaches
+    const totalWeeks = weeklyMetrics.length;
+    const breachWeeks = weeklyMetrics.filter(w => w.frozenMAE > maeThreshold).length;
+    const breachRate = totalWeeks > 0 ? breachWeeks / totalWeeks * 100 : 0;
+
+    // Overall Status Classification
+    let status = 'COMPLIANT';
+    if (breachWeeks >= 2 || frozenMAE > maeThreshold) {
+      status = 'BREACH';
+    } else if (breachWeeks === 1 || frozenMAE > maeThreshold * 0.85) {
+      status = 'WATCH';
+    }
+
+    // Weather Telemetry Completeness & Error Attribution
+    const missingRows = filteredRecords.filter(r => r.isWeatherMissing);
+    const completeRows = filteredRecords.filter(r => !r.isWeatherMissing);
+    const missingPct = missingRows.length / n * 100;
+    const completeMAE = completeRows.length > 0 ? completeRows.reduce((a, r) => a + r.frozenAbsError, 0) / completeRows.length : 0;
+    const missingMAE = missingRows.length > 0 ? missingRows.reduce((a, r) => a + r.frozenAbsError, 0) / missingRows.length : 0;
+    const missingPenalty = missingRows.length > 0 ? missingMAE - completeMAE : 0;
+    return {
+      frozenMAE: Number(frozenMAE.toFixed(1)),
+      naiveMAE: Number(naiveMAE.toFixed(1)),
+      skillVsNaive: Number(skillVsNaive.toFixed(1)),
+      breachWeeks,
+      totalWeeks,
+      breachRate: Number(breachRate.toFixed(0)),
+      status,
+      missingPct: Number(missingPct.toFixed(1)),
+      missingCount: missingRows.length,
+      completeMAE: Number(completeMAE.toFixed(1)),
+      missingMAE: Number(missingMAE.toFixed(1)),
+      missingPenalty: Number(missingPenalty.toFixed(1))
+    };
+  }, [filteredRecords, weeklyMetrics, maeThreshold]);
+
+  // Weather Completeness Comparison Data for Bar Chart
+  const telemetryAttributionData = useMemo(() => {
+    const regimes = [{
+      code: 'STABLE',
+      label: 'Stable Prod (W11–W15)'
+    }, {
+      code: 'INPUT_SHIFT',
+      label: 'Input Shift (W16–W18)'
+    }, {
+      code: 'CONCEPT_DRIFT',
+      label: 'Concept Drift (W19–W24)'
+    }];
+    return regimes.map(reg => {
+      const subset = allRecords.filter(r => r.regimeCode === reg.code && (dayTypeFilter === 'ALL' || r.dayType === dayTypeFilter));
+      const complete = subset.filter(r => !r.isWeatherMissing);
+      const missing = subset.filter(r => r.isWeatherMissing);
+      const completeMAE = complete.length > 0 ? Number((complete.reduce((s, r) => s + r.frozenAbsError, 0) / complete.length).toFixed(1)) : 0;
+      const missingMAE = missing.length > 0 ? Number((missing.reduce((s, r) => s + r.frozenAbsError, 0) / missing.length).toFixed(1)) : 0;
+      const missingRate = subset.length > 0 ? Number((missing.length / subset.length * 100).toFixed(1)) : 0;
+      return {
+        regime: reg.label,
+        completeMAE,
+        missingMAE,
+        missingRate
+      };
+    });
+  }, [allRecords, dayTypeFilter]);
+
+  // Scatter Plot Data (Predicted vs Observed Rentals colored by Regime)
+  const scatterGroups = useMemo(() => {
+    const stable = [];
+    const inputShift = [];
+    const conceptDrift = [];
+    filteredRecords.forEach(r => {
+      const pt = {
+        x: r.observedRentals,
+        y: r.frozenPred,
+        date: r.date,
+        week: r.week,
+        dayType: r.dayType,
+        absError: r.frozenAbsError,
+        isMissing: r.isWeatherMissing
+      };
+      if (r.regimeCode === 'INPUT_SHIFT') inputShift.push(pt);else if (r.regimeCode === 'CONCEPT_DRIFT') conceptDrift.push(pt);else stable.push(pt);
+    });
+    return {
+      stable,
+      inputShift,
+      conceptDrift
+    };
+  }, [filteredRecords]);
+
+  // Explorer Search & Pagination
+  const searchedRecords = useMemo(() => {
+    if (!searchQuery.trim()) return filteredRecords;
+    const q = searchQuery.toLowerCase();
+    return filteredRecords.filter(r => r.date.includes(q) || r.dayName.toLowerCase().includes(q) || r.dayType.toLowerCase().includes(q) || r.regime.toLowerCase().includes(q) || `w${r.week}`.includes(q));
+  }, [filteredRecords, searchQuery]);
+  const totalPages = Math.max(1, Math.ceil(searchedRecords.length / rowsPerPage));
+  const paginatedRecords = useMemo(() => {
+    const start = (currentPage - 1) * rowsPerPage;
+    return searchedRecords.slice(start, start + rowsPerPage);
+  }, [searchedRecords, currentPage]);
+
+  // CSV Export Utility
+  const handleExportCSV = () => {
+    const headers = ['Record_ID', 'Date', 'Week', 'Day_Name', 'Day_Type', 'Operational_Regime', 'T1_Temp_Ingested_C', 'T1_Precip_Ingested_mm', 'Weather_API_Missing_Flag', 'Observed_Rentals', 'Frozen_Model_Pred', 'Naive_PrevWeek_Pred', 'Frozen_Abs_Error', 'Frozen_Signed_Bias', 'Naive_Abs_Error', 'Trigger_Threshold_MAE', 'Single_Day_Exceeds_Threshold'];
+    const csvRows = [headers.join(','), ...searchedRecords.map(r => [r.id, r.date, r.week, r.dayName, r.dayType, `"${r.regime}"`, r.ingestedTemp, r.ingestedPrecip, r.isWeatherMissing ? 1 : 0, r.observedRentals, r.frozenPred, r.naivePred, r.frozenAbsError, r.frozenSignedError, r.naiveAbsError, maeThreshold, r.frozenAbsError > maeThreshold ? 'YES' : 'NO'].join(','))];
+    const blob = new Blob([csvRows.join('\n')], {
+      type: 'text/csv;charset=utf-8;'
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `metrocycle_mrm_monitoring_log_${regimeFilter.toLowerCase()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Governance Trigger Matrix Rows (Dynamic based on current filtered metrics & threshold)
+  const triggerMatrix = useMemo(() => {
+    const modelToNaiveRatio = kpiSummary.naiveMAE > 0 ? Number((kpiSummary.frozenMAE / kpiSummary.naiveMAE).toFixed(2)) : 0;
+
+    // Mean Signed Bias over filtered window
+    const meanBias = filteredRecords.length > 0 ? Number((filteredRecords.reduce((acc, r) => acc + r.frozenSignedError, 0) / filteredRecords.length).toFixed(1)) : 0;
+    return [{
+      id: 'TRG-01',
+      category: 'Primary Performance',
+      metric: 'Weekly Mean Absolute Error (MAE)',
+      thresholdLabel: `> ${maeThreshold} rentals/day`,
+      currentValue: `${kpiSummary.frozenMAE} rentals/day`,
+      status: kpiSummary.frozenMAE > maeThreshold ? 'BREACHED' : kpiSummary.frozenMAE > maeThreshold * 0.85 ? 'WATCH' : 'COMPLIANT',
+      sla: '24 Hours',
+      owner: 'Data Analyst (Model Monitoring)',
+      action: 'Verify weather telemetry completeness; stratify by weekday/weekend; escalate to Lead DS if structural drift confirmed.'
+    }, {
+      id: 'TRG-02',
+      category: 'Benchmark Skill',
+      metric: 'Model-to-Naive Error Ratio (MAE_model / MAE_naive)',
+      thresholdLabel: '> 0.85 (Loss of Skill)',
+      currentValue: `${modelToNaiveRatio.toFixed(2)}x`,
+      status: modelToNaiveRatio > 1.0 ? 'BREACHED' : modelToNaiveRatio > 0.85 ? 'WATCH' : 'COMPLIANT',
+      sla: '48 Hours',
+      owner: 'Lead Data Scientist & Fleet Ops Mgr',
+      action: 'Restrict automated regression staffing output; temporarily fail over to Previous-Week Naive Baseline (T-7).'
+    }, {
+      id: 'TRG-03',
+      category: 'Telemetry Integrity',
+      metric: 'T-1 18:00 UTC Weather API Missingness Rate',
+      thresholdLabel: '> 15.0% missing rows/week',
+      currentValue: `${kpiSummary.missingPct}% missing`,
+      status: kpiSummary.missingPct > 25 ? 'BREACHED' : kpiSummary.missingPct > 15 ? 'WATCH' : 'COMPLIANT',
+      sla: '12 Hours',
+      owner: 'Data Engineering / Platform Ops',
+      action: 'Flag imputed forecasts in staffing UI; log input shift separately from model decay; audit vendor API SLA.'
+    }, {
+      id: 'TRG-04',
+      category: 'Directional Staffing Bias',
+      metric: 'Rolling Systematic Bias (Pred − Observed)',
+      thresholdLabel: '|Bias| > 35 rentals/day',
+      currentValue: `${meanBias > 0 ? '+' : ''}${meanBias} rentals/day`,
+      status: Math.abs(meanBias) > 35 ? 'BREACHED' : Math.abs(meanBias) > 22 ? 'WATCH' : 'COMPLIANT',
+      sla: '3 Business Days',
+      owner: 'Model Risk Committee (MRM)',
+      action: 'Assess systematic over-staffing (+) or under-staffing (-) cost; authorize formal recalibration on post-shift regime data.'
+    }];
+  }, [kpiSummary, filteredRecords, maeThreshold]);
+
+  // Helper for Status Badge Rendering
+  const renderStatusBadge = status => {
+    if (status === 'BREACHED' || status === 'BREACH') {
+      return /*#__PURE__*/React.createElement("span", {
+        className: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200"
+      }, /*#__PURE__*/React.createElement(XCircle, {
+        className: "w-3.5 h-3.5 text-rose-600"
+      }), "BREACH \u2014 INVESTIGATE");
+    }
+    if (status === 'WATCH') {
+      return /*#__PURE__*/React.createElement("span", {
+        className: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200"
+      }, /*#__PURE__*/React.createElement(AlertTriangle, {
+        className: "w-3.5 h-3.5 text-amber-600"
+      }), "WATCH \u2014 MONITOR");
+    }
+    return /*#__PURE__*/React.createElement("span", {
+      className: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
+    }, /*#__PURE__*/React.createElement(CheckCircle2, {
+      className: "w-3.5 h-3.5 text-emerald-600"
+    }), "COMPLIANT");
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    className: "min-h-screen bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900"
+  }, /*#__PURE__*/React.createElement("header", {
+    className: "bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-start sm:items-center gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "w-10 h-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-xs"
+  }, /*#__PURE__*/React.createElement(Activity, {
+    className: "w-5 h-5 text-emerald-400"
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center gap-2"
+  }, /*#__PURE__*/React.createElement("h1", {
+    className: "text-base sm:text-lg font-bold tracking-tight text-slate-900"
+  }, "MetroCycle AI Model Risk Governance"), /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-slate-100 text-slate-700 border border-slate-200"
+  }, "MODEL: MC-DEMAND-REG-V1 (FROZEN)"), /*#__PURE__*/React.createElement("span", {
+    className: "hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200"
+  }, "NIST AI RMF: MEASURE")), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-slate-500 mt-0.5"
+  }, "Daily T+1 Fleet Staffing Demand Regression \u2022 Cutoff: ", /*#__PURE__*/React.createElement("span", {
+    className: "font-mono text-slate-700"
+  }, "18:00 UTC (T-1)"), " \u2022 Offline Audit Simulation (24 Weeks)"))), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-3 self-start md:self-auto"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-right hidden lg:block"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] uppercase tracking-wider font-semibold text-slate-400"
+  }, "Active Slice Governance Posture"), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs text-slate-600"
+  }, filteredRecords.length, " daily observations (", weeklyMetrics.length, " wks)")), renderStatusBadge(kpiSummary.status))), /*#__PURE__*/React.createElement("nav", {
+    className: "flex space-x-1 overflow-x-auto pt-1 -mb-px",
+    "aria-label": "Portfolio Views"
+  }, [{
+    id: 'dashboard',
+    label: 'Error Monitoring Dashboard',
+    icon: BarChart3
+  }, {
+    id: 'triggers',
+    label: 'Governance Trigger Matrix',
+    icon: ShieldAlert
+  }, {
+    id: 'memo',
+    label: 'One-Page Model Review',
+    icon: FileText
+  }, {
+    id: 'explorer',
+    label: 'Daily Telemetry Log (CSV)',
+    icon: TableIcon
+  }].map(tab => {
+    const Icon = tab.icon;
+    const active = activeTab === tab.id;
+    return /*#__PURE__*/React.createElement("button", {
+      key: tab.id,
+      onClick: () => setActiveTab(tab.id),
+      className: `flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors cursor-pointer ${active ? 'border-slate-900 text-slate-900 bg-slate-50/70' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'}`
+    }, /*#__PURE__*/React.createElement(Icon, {
+      className: `w-4 h-4 ${active ? 'text-slate-900' : 'text-slate-400'}`
+    }), tab.label);
+  })))), /*#__PURE__*/React.createElement("main", {
+    className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6"
+  }, /*#__PURE__*/React.createElement("section", {
+    className: "bg-white rounded-xl border border-slate-200 p-4 shadow-2xs"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+  }, /*#__PURE__*/React.createElement(Calendar, {
+    className: "w-3.5 h-3.5 text-slate-400"
+  }), "1. Evaluation Window / Regime"), /*#__PURE__*/React.createElement("select", {
+    value: regimeFilter,
+    onChange: e => setRegimeFilter(e.target.value),
+    className: "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900"
+  }, /*#__PURE__*/React.createElement("option", {
+    value: "OUT_OF_TIME"
+  }, "Out-of-Time Production (W11\u2013W24)"), /*#__PURE__*/React.createElement("option", {
+    value: "ALL"
+  }, "Full Timeline incl. Train (W1\u2013W24)"), /*#__PURE__*/React.createElement("option", {
+    value: "STABLE"
+  }, "Stable Production Only (W11\u2013W15)"), /*#__PURE__*/React.createElement("option", {
+    value: "INPUT_SHIFT"
+  }, "Input Shift / Heatwave Only (W16\u2013W18)"), /*#__PURE__*/React.createElement("option", {
+    value: "CONCEPT_DRIFT"
+  }, "Commuting Concept Drift (W19\u2013W24)"))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+  }, /*#__PURE__*/React.createElement(Users, {
+    className: "w-3.5 h-3.5 text-slate-400"
+  }), "2. Customer Segment (Day Type)"), /*#__PURE__*/React.createElement("select", {
+    value: dayTypeFilter,
+    onChange: e => setDayTypeFilter(e.target.value),
+    className: "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900"
+  }, /*#__PURE__*/React.createElement("option", {
+    value: "ALL"
+  }, "All Days (Mon\u2013Sun)"), /*#__PURE__*/React.createElement("option", {
+    value: "Weekday"
+  }, "Weekdays Only (Commuter Segment)"), /*#__PURE__*/React.createElement("option", {
+    value: "Weekend"
+  }, "Weekends Only (Leisure Segment)"))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
+    className: "flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+  }, /*#__PURE__*/React.createElement(CloudSun, {
+    className: "w-3.5 h-3.5 text-slate-400"
+  }), "3. T-1 Weather Telemetry"), /*#__PURE__*/React.createElement("select", {
+    value: weatherFilter,
+    onChange: e => setWeatherFilter(e.target.value),
+    className: "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900"
+  }, /*#__PURE__*/React.createElement("option", {
+    value: "ALL"
+  }, "All Weather Records (Complete + Imputed)"), /*#__PURE__*/React.createElement("option", {
+    value: "COMPLETE"
+  }, "Complete Weather Forecasts Only"), /*#__PURE__*/React.createElement("option", {
+    value: "MISSING"
+  }, "Missing Weather API Only (Imputed)")))), /*#__PURE__*/React.createElement("div", {
+    className: "lg:w-72 bg-slate-50 rounded-lg border border-slate-200/90 p-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between mb-1"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-semibold text-slate-700 flex items-center gap-1"
+  }, /*#__PURE__*/React.createElement(Sliders, {
+    className: "w-3.5 h-3.5 text-rose-600"
+  }), "Review Trigger: ", /*#__PURE__*/React.createElement("span", {
+    className: "font-mono text-rose-700"
+  }, "MAE > ", maeThreshold)), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => {
+      if (!isThresholdLocked) {
+        setMaeThreshold(55);
+      }
+      setIsThresholdLocked(!isThresholdLocked);
+    },
+    title: isThresholdLocked ? 'Threshold locked prior to outcome inspection (MRM Best Practice). Click to run what-if sensitivity.' : 'Click to re-lock to Pre-Registered Governance Threshold (55 rentals)',
+    className: `inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition-colors cursor-pointer ${isThresholdLocked ? 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100' : 'bg-amber-100 text-amber-900 border-amber-300'}`
+  }, isThresholdLocked ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Lock, {
+    className: "w-3 h-3 text-slate-600"
+  }), " Pre-Set") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Unlock, {
+    className: "w-3 h-3 text-amber-700"
+  }), " What-If"))), /*#__PURE__*/React.createElement("input", {
+    type: "range",
+    min: 35,
+    max: 85,
+    step: 1,
+    disabled: isThresholdLocked,
+    value: maeThreshold,
+    onChange: e => setMaeThreshold(Number(e.target.value)),
+    className: "w-full accent-slate-900 h-1.5 bg-slate-200 rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "flex justify-between text-[10px] text-slate-400 font-mono mt-1"
+  }, /*#__PURE__*/React.createElement("span", null, "35 (Strict)"), /*#__PURE__*/React.createElement("span", null, "55 (Pre-Reg)"), /*#__PURE__*/React.createElement("span", null, "85 (Lenient)"))))), /*#__PURE__*/React.createElement("section", {
+    className: "grid grid-cols-1 md:grid-cols-3 gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-xl border border-slate-200 p-5 shadow-2xs flex flex-col justify-between"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-semibold uppercase tracking-wider text-slate-500"
+  }, "KPI 1 \u2022 Forecast Error vs. Naive"), /*#__PURE__*/React.createElement("span", {
+    className: `inline-flex items-center gap-1 text-xs font-mono font-semibold px-2 py-0.5 rounded ${kpiSummary.skillVsNaive >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`
+  }, kpiSummary.skillVsNaive >= 0 ? /*#__PURE__*/React.createElement(ArrowDownRight, {
+    className: "w-3.5 h-3.5"
+  }) : /*#__PURE__*/React.createElement(ArrowUpRight, {
+    className: "w-3.5 h-3.5"
+  }), kpiSummary.skillVsNaive >= 0 ? `${kpiSummary.skillVsNaive}% better than Naive` : `${Math.abs(kpiSummary.skillVsNaive)}% worse than Naive`)), /*#__PURE__*/React.createElement("div", {
+    className: "mt-3 flex items-baseline gap-3"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-3xl font-bold tracking-tight font-mono text-slate-900"
+  }, kpiSummary.frozenMAE), /*#__PURE__*/React.createElement("span", {
+    className: "text-sm text-slate-500"
+  }, "rentals/day MAE"))), /*#__PURE__*/React.createElement("div", {
+    className: "mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-slate-500"
+  }, "Prev-Week Naive Baseline (T-7):"), /*#__PURE__*/React.createElement("span", {
+    className: "font-mono font-semibold text-slate-800"
+  }, kpiSummary.naiveMAE, " rentals/day"))), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-xl border border-slate-200 p-5 shadow-2xs flex flex-col justify-between"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-semibold uppercase tracking-wider text-slate-500"
+  }, "KPI 2 \u2022 Governance Trigger Rate"), /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-mono text-slate-500"
+  }, "Limit: \u2264 ", maeThreshold, " MAE")), /*#__PURE__*/React.createElement("div", {
+    className: "mt-3 flex items-baseline gap-3"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: `text-3xl font-bold tracking-tight font-mono ${kpiSummary.breachWeeks > 0 ? 'text-rose-600' : 'text-emerald-600'}`
+  }, kpiSummary.breachRate, "%"), /*#__PURE__*/React.createElement("span", {
+    className: "text-sm text-slate-500"
+  }, "weeks breached (", kpiSummary.breachWeeks, " of ", kpiSummary.totalWeeks, " wks)"))), /*#__PURE__*/React.createElement("div", {
+    className: "mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-slate-500"
+  }, "Recommended Action:"), /*#__PURE__*/React.createElement("span", {
+    className: `font-semibold ${kpiSummary.status === 'BREACH' ? 'text-rose-700' : kpiSummary.status === 'WATCH' ? 'text-amber-700' : 'text-emerald-700'}`
+  }, kpiSummary.status === 'BREACH' ? 'Restrict & Fallback to Naive' : kpiSummary.status === 'WATCH' ? 'Investigate Regime Shift' : 'Continue Normal Staffing'))), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-xl border border-slate-200 p-5 shadow-2xs flex flex-col justify-between"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center justify-between"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-xs font-semibold uppercase tracking-wider text-slate-500"
+  }, "KPI 3 \u2022 Weather API Missingness"), /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex items-center gap-1 text-xs font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded"
+  }, /*#__PURE__*/React.createElement(CloudOff, {
+    className: "w-3 h-3 text-slate-500"
+  }), kpiSummary.missingCount, " / ", filteredRecords.length, " days")), /*#__PURE__*/React.createElement("div", {
+    className: "mt-3 flex items-baseline gap-3"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-3xl font-bold tracking-tight font-mono text-slate-900"
+  }, kpiSummary.missingPct, "%"), /*#__PURE__*/React.createElement("span", {
+    className: "text-sm text-slate-500"
+  }, "missing at 18:00 T-1"))), /*#__PURE__*/React.createElement("div", {
+    className: "mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "text-slate-500"
+  }, "Imputed vs. Complete MAE:"), /*#__PURE__*/React.createElement("span", {
+    className: "font-mono font-semibold text-slate-800"
+  }, kpiSummary.missingCount > 0 ? /*#__PURE__*/React.createElement(React.Fragment, null, kpiSummary.missingMAE, " vs ", kpiSummary.completeMAE, ' ', /*#__PURE__*/React.createElement("span", {
+    className: "text-amber-700"
+  }, "(", kpiSummary.missingPenalty >= 0 ? '+' : '', kpiSummary.missingPenalty, ")")) : /*#__PURE__*/React.createElement("span", {
+    className: "text-slate-400"
+  }, "No missing rows in slice"))))), activeTab === 'dashboard' && /*#__PURE__*/React.createElement("div", {
+    className: "space-y-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-slate-900 text-slate-100 rounded-xl p-4 sm:p-5 border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex items-start gap-3"
+  }, /*#__PURE__*/React.createElement(Info, {
+    className: "w-5 h-5 text-sky-400 shrink-0 mt-0.5"
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "text-xs sm:text-sm leading-relaxed"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "font-semibold text-white"
+  }, "Core MRM Diagnostic Principle:"), ' ', "During ", /*#__PURE__*/React.createElement("span", {
+    className: "text-amber-300 font-medium"
+  }, "Weeks 16\u201318 (Input Shift Only)"), ", a heatwave and weather API outage disturbed inputs (weekly MAE ", regimeStats.input.minW, "\u2013", regimeStats.input.maxW, ", regime average ", regimeStats.input.f, "; ", regimeStats.input.breachWeeks, " of ", regimeStats.input.nWeeks, " weeks above the 55 trigger), but the structural relationship held and the model still beat the naive baseline overall (", regimeStats.input.f, " vs ", regimeStats.input.nv, "). In", ' ', /*#__PURE__*/React.createElement("span", {
+    className: "text-rose-300 font-medium"
+  }, "Weeks 19\u201324 (Concept Drift)"), ", a new rail line & hybrid work broke weekday demand\u2014the Frozen Model averaged ", regimeStats.drift.f, " MAE (all ", regimeStats.drift.breachWeeks, " of ", regimeStats.drift.nWeeks, " weeks breached) and lost to the Previous-Week Naive Baseline (", regimeStats.drift.nv, ")."))), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-xl border border-slate-200 p-5 shadow-2xs"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
+    className: "text-base font-bold text-slate-900"
+  }, "Weekly Mean Absolute Error (MAE): Frozen Regression vs. Previous-Week Baseline"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-slate-500"
+  }, "Comparing T-1 18:00 UTC frozen model predictions against T-7 naive persistence and the pre-registered governance review threshold (", maeThreshold, " rentals/day).")), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center gap-3 text-xs"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-3 h-0.5 bg-indigo-600 inline-block"
+  }), "Frozen Model MAE"), /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex items-center gap-1.5"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-3 h-0.5 bg-slate-400 inline-block"
+  }), "Prev-Week Naive MAE"), /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex items-center gap-1.5 text-rose-700 font-medium"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "w-3 h-0.5 border-t-2 border-dashed border-rose-600 inline-block"
+  }), "Trigger (", maeThreshold, ")"))), /*#__PURE__*/React.createElement("div", {
+    className: "h-80 w-full"
+  }, /*#__PURE__*/React.createElement(ResponsiveContainer, {
+    width: "100%",
+    height: "100%"
+  }, /*#__PURE__*/React.createElement(ComposedChart, {
+    data: weeklyMetrics,
+    margin: {
+      top: 16,
+      right: 20,
+      left: 0,
+      bottom: 8
+    }
+  }, /*#__PURE__*/React.createElement(CartesianGrid, {
+    strokeDasharray: "3 3",
+    stroke: "#e2e8f0",
+    vertical: false
+  }), /*#__PURE__*/React.createElement(XAxis, {
+    dataKey: "weekLabel",
+    tick: {
+      fontSize: 12,
+      fill: '#475569'
+    },
+    axisLine: {
+      stroke: '#cbd5e1'
+    }
+  }), /*#__PURE__*/React.createElement(YAxis, {
+    tick: {
+      fontSize: 12,
+      fill: '#475569'
+    },
+    axisLine: false,
+    tickLine: false,
+    domain: [0, 'auto'],
+    label: {
+      value: 'MAE (Rentals / Day)',
+      angle: -90,
+      position: 'insideLeft',
+      style: {
+        fontSize: 11,
+        fill: '#64748b'
+      }
+    }
+  }), /*#__PURE__*/React.createElement(Tooltip, {
+    contentStyle: {
+      backgroundColor: '#ffffff',
+      borderColor: '#cbd5e1',
+      borderRadius: '8px',
+      fontSize: '12px',
+      boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+    },
+    formatter: (value, name) => [`${value} rentals/day`, name],
+    labelFormatter: (label, payload) => {
+      if (payload && payload.length > 0) {
+        return `${label} • ${payload[0].payload.regime}`;
+      }
+      return label;
+    }
+  }), /*#__PURE__*/React.createElement(ReferenceArea, {
+    x1: "W16",
+    x2: "W18",
+    fill: "#fef3c7",
+    fillOpacity: 0.45,
+    label: {
+      value: 'Input Shift Only',
+      position: 'insideTop',
+      fill: '#92400e',
+      fontSize: 10,
+      fontWeight: 600
+    }
+  }), /*#__PURE__*/React.createElement(ReferenceArea, {
+    x1: "W19",
+    x2: "W24",
+    fill: "#ffe4e6",
+    fillOpacity: 0.45,
+    label: {
+      value: 'Concept Drift (Rail/Hybrid)',
+      position: 'insideTop',
+      fill: '#9f1239',
+      fontSize: 10,
+      fontWeight: 600
+    }
+  }), /*#__PURE__*/React.createElement(ReferenceLine, {
+    y: maeThreshold,
+    stroke: "#e11d48",
+    strokeDasharray: "6 4",
+    strokeWidth: 2,
+    label: {
+      value: `Trigger Threshold (${maeThreshold})`,
+      position: 'insideBottomRight',
+      fill: '#be123c',
+      fontSize: 11,
+      fontWeight: 600
+    }
+  }), /*#__PURE__*/React.createElement(Line, {
+    type: "monotone",
+    dataKey: "naiveMAE",
+    name: "Prev-Week Naive Baseline",
+    stroke: "#94a3b8",
+    strokeWidth: 2,
+    dot: {
+      r: 3,
+      fill: '#94a3b8'
+    },
+    activeDot: {
+      r: 5
+    }
+  }), /*#__PURE__*/React.createElement(Line, {
+    type: "monotone",
+    dataKey: "frozenMAE",
+    name: "Frozen Regression Model",
+    stroke: "#4f46e5",
+    strokeWidth: 3,
+    dot: props => {
+      const {
+        cx,
+        cy,
+        payload
+      } = props;
+      if (payload.isBreach) {
+        return /*#__PURE__*/React.createElement("circle", {
+          key: payload.week,
+          cx: cx,
+          cy: cy,
+          r: 5.5,
+          fill: "#e11d48",
+          stroke: "#ffffff",
+          strokeWidth: 2
+        });
+      }
+      return /*#__PURE__*/React.createElement("circle", {
+        key: payload.week,
+        cx: cx,
+        cy: cy,
+        r: 4,
+        fill: "#4f46e5",
+        stroke: "#ffffff",
+        strokeWidth: 1.5
+      });
+    },
+    activeDot: {
+      r: 6
+    }
+  }))))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 lg:grid-cols-2 gap-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-xl border border-slate-200 p-5 shadow-2xs"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mb-3"
+  }, /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-bold text-slate-900"
+  }, "Calibration & Structural Drift: Predicted vs. Observed Rentals"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-slate-500"
+  }, "Points above the 45\xB0 diagonal indicate over-prediction (excess staffing). Notice systematic over-prediction during W19\u2013W24 weekday drift.")), /*#__PURE__*/React.createElement("div", {
+    className: "h-72 w-full"
+  }, /*#__PURE__*/React.createElement(ResponsiveContainer, {
+    width: "100%",
+    height: "100%"
+  }, /*#__PURE__*/React.createElement(ScatterChart, {
+    margin: {
+      top: 10,
+      right: 20,
+      bottom: 16,
+      left: 0
+    }
+  }, /*#__PURE__*/React.createElement(CartesianGrid, {
+    strokeDasharray: "3 3",
+    stroke: "#e2e8f0"
+  }), /*#__PURE__*/React.createElement(XAxis, {
+    type: "number",
+    dataKey: "x",
+    name: "Observed Rentals",
+    domain: [150, 620],
+    tick: {
+      fontSize: 11,
+      fill: '#475569'
+    },
+    label: {
+      value: 'Observed Daily Rentals (Ground Truth)',
+      position: 'insideBottom',
+      offset: -8,
+      style: {
+        fontSize: 11,
+        fill: '#64748b'
+      }
+    }
+  }), /*#__PURE__*/React.createElement(YAxis, {
+    type: "number",
+    dataKey: "y",
+    name: "Frozen Model Pred",
+    domain: [150, 620],
+    tick: {
+      fontSize: 11,
+      fill: '#475569'
+    },
+    label: {
+      value: 'Predicted Rentals',
+      angle: -90,
+      position: 'insideLeft',
+      style: {
+        fontSize: 11,
+        fill: '#64748b'
+      }
+    }
+  }), /*#__PURE__*/React.createElement(Tooltip, {
+    cursor: {
+      strokeDasharray: '3 3'
+    },
+    contentStyle: {
+      backgroundColor: '#ffffff',
+      borderColor: '#cbd5e1',
+      borderRadius: '8px',
+      fontSize: '12px'
+    },
+    formatter: (val, name) => [`${val} rentals`, name]
+  }), /*#__PURE__*/React.createElement(Legend, {
+    verticalAlign: "top",
+    height: 28,
+    wrapperStyle: {
+      fontSize: '11px'
+    }
+  }), /*#__PURE__*/React.createElement(ReferenceLine, {
+    segment: [{
+      x: 150,
+      y: 150
+    }, {
+      x: 620,
+      y: 620
+    }],
+    stroke: "#64748b",
+    strokeDasharray: "4 4"
+  }), /*#__PURE__*/React.createElement(Scatter, {
+    name: "Train / Stable (W1\u2013W15)",
+    data: scatterGroups.stable,
+    fill: "#10b981",
+    fillOpacity: 0.7
+  }), /*#__PURE__*/React.createElement(Scatter, {
+    name: "Input Shift (W16\u2013W18)",
+    data: scatterGroups.inputShift,
+    fill: "#f59e0b",
+    fillOpacity: 0.85
+  }), /*#__PURE__*/React.createElement(Scatter, {
+    name: "Concept Drift (W19\u2013W24)",
+    data: scatterGroups.conceptDrift,
+    fill: "#e11d48",
+    fillOpacity: 0.85
+  }))))), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-xl border border-slate-200 p-5 shadow-2xs"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mb-3"
+  }, /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-bold text-slate-900"
+  }, "Telemetry Attribution: Complete vs. Imputed Weather Error"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-slate-500"
+  }, "Separates data pipeline outages (missing T-1 18:00 weather API rows) from genuine model degradation across operational regimes.")), /*#__PURE__*/React.createElement("div", {
+    className: "h-72 w-full"
+  }, /*#__PURE__*/React.createElement(ResponsiveContainer, {
+    width: "100%",
+    height: "100%"
+  }, /*#__PURE__*/React.createElement(BarChart, {
+    data: telemetryAttributionData,
+    margin: {
+      top: 10,
+      right: 20,
+      left: 0,
+      bottom: 16
+    }
+  }, /*#__PURE__*/React.createElement(CartesianGrid, {
+    strokeDasharray: "3 3",
+    stroke: "#e2e8f0",
+    vertical: false
+  }), /*#__PURE__*/React.createElement(XAxis, {
+    dataKey: "regime",
+    tick: {
+      fontSize: 11,
+      fill: '#475569'
+    },
+    axisLine: {
+      stroke: '#cbd5e1'
+    }
+  }), /*#__PURE__*/React.createElement(YAxis, {
+    tick: {
+      fontSize: 11,
+      fill: '#475569'
+    },
+    axisLine: false,
+    tickLine: false,
+    label: {
+      value: 'MAE (Rentals / Day)',
+      angle: -90,
+      position: 'insideLeft',
+      style: {
+        fontSize: 11,
+        fill: '#64748b'
+      }
+    }
+  }), /*#__PURE__*/React.createElement(Tooltip, {
+    contentStyle: {
+      backgroundColor: '#ffffff',
+      borderColor: '#cbd5e1',
+      borderRadius: '8px',
+      fontSize: '12px'
+    }
+  }), /*#__PURE__*/React.createElement(Legend, {
+    verticalAlign: "top",
+    height: 28,
+    wrapperStyle: {
+      fontSize: '11px'
+    }
+  }), /*#__PURE__*/React.createElement(ReferenceLine, {
+    y: maeThreshold,
+    stroke: "#e11d48",
+    strokeDasharray: "5 5"
+  }), /*#__PURE__*/React.createElement(Bar, {
+    dataKey: "completeMAE",
+    name: "Complete Weather Forecast MAE",
+    fill: "#0f172a",
+    radius: [4, 4, 0, 0],
+    barSize: 32
+  }), /*#__PURE__*/React.createElement(Bar, {
+    dataKey: "missingMAE",
+    name: "Missing Weather (Fallback Imputed) MAE",
+    fill: "#f59e0b",
+    radius: [4, 4, 0, 0],
+    barSize: 32
+  }))))))), activeTab === 'triggers' && /*#__PURE__*/React.createElement("div", {
+    className: "space-y-6"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-xl border border-slate-200 p-6 shadow-2xs"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
+    className: "text-lg font-bold text-slate-900"
+  }, "Pre-Registered Model Risk Trigger & Escalation Table"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-slate-500 mt-1"
+  }, "Thresholds established prior to out-of-time deployment (Week 10 Sign-Off) to prevent post-hoc rationalization and govern operational fallback.")), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2 text-xs bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200"
+  }, /*#__PURE__*/React.createElement(ShieldCheck, {
+    className: "w-4 h-4 text-slate-700"
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "font-medium text-slate-700"
+  }, "Governance Cadence: Weekly Monday 09:00 UTC Review"))), /*#__PURE__*/React.createElement("div", {
+    className: "overflow-x-auto mt-4"
+  }, /*#__PURE__*/React.createElement("table", {
+    className: "w-full text-left border-collapse"
+  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
+    className: "border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500 bg-slate-50"
+  }, /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-4"
+  }, "Trigger ID"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-4"
+  }, "Monitoring Metric"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-4"
+  }, "Pre-Set Threshold"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-4"
+  }, "Current Slice Value"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-4"
+  }, "Status"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-4"
+  }, "SLA & Escalation Owner"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-4"
+  }, "Mandated Remediation Protocol"))), /*#__PURE__*/React.createElement("tbody", {
+    className: "divide-y divide-slate-200 text-xs"
+  }, triggerMatrix.map(t => /*#__PURE__*/React.createElement("tr", {
+    key: t.id,
+    className: "hover:bg-slate-50/80 transition-colors"
+  }, /*#__PURE__*/React.createElement("td", {
+    className: "py-4 px-4 font-mono font-bold text-slate-900 whitespace-nowrap"
+  }, t.id, /*#__PURE__*/React.createElement("div", {
+    className: "text-[10px] font-sans font-normal text-slate-400"
+  }, t.category)), /*#__PURE__*/React.createElement("td", {
+    className: "py-4 px-4 font-semibold text-slate-800"
+  }, t.metric), /*#__PURE__*/React.createElement("td", {
+    className: "py-4 px-4 font-mono text-slate-700 whitespace-nowrap"
+  }, t.thresholdLabel), /*#__PURE__*/React.createElement("td", {
+    className: "py-4 px-4 font-mono font-bold text-slate-900 whitespace-nowrap"
+  }, t.currentValue), /*#__PURE__*/React.createElement("td", {
+    className: "py-4 px-4 whitespace-nowrap"
+  }, renderStatusBadge(t.status)), /*#__PURE__*/React.createElement("td", {
+    className: "py-4 px-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "font-semibold text-slate-800"
+  }, t.owner), /*#__PURE__*/React.createElement("div", {
+    className: "text-slate-500 flex items-center gap-1 mt-0.5"
+  }, /*#__PURE__*/React.createElement(Clock, {
+    className: "w-3 h-3"
+  }), " SLA: ", t.sla)), /*#__PURE__*/React.createElement("td", {
+    className: "py-4 px-4 text-slate-600 max-w-xs leading-relaxed"
+  }, t.action))))))), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 md:grid-cols-3 gap-4"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-xl border border-slate-200 p-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold uppercase tracking-wider text-amber-700 mb-1"
+  }, "Scenario A: Input Shift Only (W16\u2013W18)"), /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-bold text-slate-900 mb-2"
+  }, "Covariate Anomaly \u2260 Model Failure"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-slate-600 leading-relaxed"
+  }, "When weather temperatures spike or API missingness rises above 15%, the analyst flags telemetry quality but ", /*#__PURE__*/React.createElement("strong", null, "does not retrain or disable"), " the model unless observed ground-truth MAE breaches the 55-rental threshold.")), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-xl border border-slate-200 p-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold uppercase tracking-wider text-rose-700 mb-1"
+  }, "Scenario B: Concept Drift Breach (W19\u2013W24)"), /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-bold text-slate-900 mb-2"
+  }, "Immediate Restriction & T-7 Failover"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-slate-600 leading-relaxed"
+  }, "When Weekly MAE exceeds 55 rentals/day AND Model-to-Naive Ratio exceeds 0.85, automated staffing ingestion is ", /*#__PURE__*/React.createElement("strong", null, "restricted"), ". Fleet Ops switches to the Previous-Week Naive Baseline while Data Science collects post-rail-opening training data.")), /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-xl border border-slate-200 p-5"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold uppercase tracking-wider text-indigo-700 mb-1"
+  }, "Scenario C: Leakage & Cutoff Controls"), /*#__PURE__*/React.createElement("h3", {
+    className: "text-sm font-bold text-slate-900 mb-2"
+  }, "Strict T-1 18:00 UTC Information Boundary"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-slate-600 leading-relaxed"
+  }, "Staffing schedules for day T+0 are locked overnight. All model features must originate strictly from the T-1 18:00 UTC meteorological forecast snapshot\u2014never realized T+0 weather observations.")))), activeTab === 'memo' && /*#__PURE__*/React.createElement("div", {
+    className: "max-w-4xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "bg-slate-900 text-white px-6 py-6 sm:px-8"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-700 pb-4"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-[11px] font-mono uppercase tracking-widest text-emerald-400"
+  }, "INTERNAL MODEL RISK GOVERNANCE \u2022 ONE-PAGE REVIEW MEMO"), /*#__PURE__*/React.createElement("h2", {
+    className: "text-xl font-bold mt-1"
+  }, "Post-Deployment Validation: MetroCycle Daily Staffing Regression")), /*#__PURE__*/React.createElement("button", {
+    onClick: () => window.print(),
+    className: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-600 transition-colors self-start cursor-pointer"
+  }, /*#__PURE__*/React.createElement(Printer, {
+    className: "w-3.5 h-3.5"
+  }), "Print / Save PDF")), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 text-xs"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-slate-400"
+  }, "Model ID"), /*#__PURE__*/React.createElement("div", {
+    className: "font-mono font-semibold text-white"
+  }, "MC-DEMAND-REG-V1")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-slate-400"
+  }, "Reviewer Role"), /*#__PURE__*/React.createElement("div", {
+    className: "font-semibold text-white"
+  }, "Data Analyst, Model Risk")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-slate-400"
+  }, "Review Window"), /*#__PURE__*/React.createElement("div", {
+    className: "font-semibold text-white"
+  }, "Weeks 11\u201324 (98 Days OOT)")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "text-slate-400"
+  }, "Disposition"), /*#__PURE__*/React.createElement("div", {
+    className: "font-semibold text-rose-400"
+  }, "RESTRICT / RETRAIN")))), /*#__PURE__*/React.createElement("div", {
+    className: "p-6 sm:p-8 space-y-6 text-sm text-slate-700 leading-relaxed"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1.5 mb-2.5"
+  }, "1. Operational Context & Information Cutoff Architecture"), /*#__PURE__*/React.createElement("p", null, "MetroCycle operates a dock-based bicycle fleet requiring daily station rebalancing and technician staffing shifts. Staffing rosters for day ", /*#__PURE__*/React.createElement("strong", null, "T+0"), " are finalized daily at ", /*#__PURE__*/React.createElement("strong", null, "18:00 UTC on T-1"), ". Consequently, the frozen linear regression model (trained on Weeks 1\u201310) ingests only calendar indicators (day-of-week) and T-1 18:00 UTC meteorological forecasts (temperature and precipitation). Realized T+0 weather is strictly excluded from inference to prevent look-ahead leakage.")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1.5 mb-2.5"
+  }, "2. Pre-Registered Governance Thresholds & Benchmark"), /*#__PURE__*/React.createElement("p", null, "Prior to evaluating post-deployment outcomes, Model Risk Management established two primary quantitative review triggers: (1) Weekly Mean Absolute Error (MAE) exceeding ", /*#__PURE__*/React.createElement("strong", null, "55.0 rentals/day"), " (representing >2.5\xD7 the training-window error of ~", regimeStats.train.f, " rentals/day), and (2) Frozen Model MAE exceeding ", /*#__PURE__*/React.createElement("strong", null, "0.85\xD7"), " of a zero-parameter ", /*#__PURE__*/React.createElement("strong", null, "Previous-Week Naive Baseline"), " (same-weekday observed rentals from T-7).")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1.5 mb-2.5"
+  }, "3. Empirical Monitoring Findings (Weeks 11\u201324)"), /*#__PURE__*/React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-3 gap-3 my-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-200"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-emerald-900"
+  }, "Weeks 11\u201315: Stable"), /*#__PURE__*/React.createElement("div", {
+    className: "text-lg font-mono font-bold text-emerald-700 mt-0.5"
+  }, "~", regimeStats.stable.f, " MAE"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-emerald-800 mt-1"
+  }, "Outperformed Naive Baseline (~", regimeStats.stable.nv, " MAE) by ", regimeStats.stable.beat, "%. Weather missingness at ", regimeStats.stable.miss, "%.")), /*#__PURE__*/React.createElement("div", {
+    className: "p-3.5 rounded-lg bg-amber-50/70 border border-amber-200"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-amber-900"
+  }, "Weeks 16\u201318: Input Shift"), /*#__PURE__*/React.createElement("div", {
+    className: "text-lg font-mono font-bold text-amber-700 mt-0.5"
+  }, "~", regimeStats.input.f, " MAE"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-amber-800 mt-1"
+  }, "Heatwave + ", regimeStats.input.miss, "% Weather API missingness. Weekly MAE ranged ", regimeStats.input.minW, "\u2013", regimeStats.input.maxW, " (", regimeStats.input.breachWeeks, " week(s) above 55); model still beat Naive (", regimeStats.input.nv, "). Input noise, not structural failure.")), /*#__PURE__*/React.createElement("div", {
+    className: "p-3.5 rounded-lg bg-rose-50/70 border border-rose-200"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "text-xs font-bold text-rose-900"
+  }, "Weeks 19\u201324: Concept Drift"), /*#__PURE__*/React.createElement("div", {
+    className: "text-lg font-mono font-bold text-rose-700 mt-0.5"
+  }, "~", regimeStats.drift.f, " MAE"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-rose-800 mt-1"
+  }, "New rail transit line & hybrid work altered weekday elasticity. All weeks breached 55; Naive Baseline (~", regimeStats.drift.nv, " MAE) beat model."))), /*#__PURE__*/React.createElement("p", null, /*#__PURE__*/React.createElement("strong", null, "Key Analytical Distinction:"), " Separating Weeks 16\u201318 from Weeks 19\u201324 distinguishes input noise from structural change. In Weeks 16\u201318, imputed weather (fallback used on ", regimeStats.input.miss, "% of days) caused larger, more volatile errors and a mean bias of ", regimeStats.input.bias, " rentals/day, yet errors stayed far below drift levels and the model still beat the naive baseline. True structural breakdown began in Week 19, when weekday commuter demand decoupled from the training weights, producing systematic over-prediction (+", regimeStats.driftWeekday.bias, " rentals/day mean bias on weekdays, ", regimeStats.drift.bias, " across all days).")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h3", {
+    className: "text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1.5 mb-2.5"
+  }, "4. Formal Governance Recommendation & NIST AI RMF Alignment"), /*#__PURE__*/React.createElement("ul", {
+    className: "list-disc pl-5 space-y-1.5"
+  }, /*#__PURE__*/React.createElement("li", null, /*#__PURE__*/React.createElement("strong", null, "Restrict Production Usage (Immediate):"), " Suspend automated staffing allocations from ", /*#__PURE__*/React.createElement("code", {
+    className: "text-xs bg-slate-100 px-1 py-0.5 rounded"
+  }, "MC-DEMAND-REG-V1"), " for weekday rosters effective immediately."), /*#__PURE__*/React.createElement("li", null, /*#__PURE__*/React.createElement("strong", null, "Temporary Benchmark Failover:"), " Route daily staffing forecasts to the ", /*#__PURE__*/React.createElement("strong", null, "Previous-Week Naive Baseline (T-7)"), ", which naturally absorbs step-changes in commuting volume within 7 days."), /*#__PURE__*/React.createElement("li", null, /*#__PURE__*/React.createElement("strong", null, "Targeted Retraining & Telemetry SLA:"), " Re-estimate weekday/weekend coefficients using post-Week 19 structural regime data and enforce a 12-hour data engineering SLA when T-1 weather API missingness exceeds 15%."), /*#__PURE__*/React.createElement("li", null, /*#__PURE__*/React.createElement("strong", null, "NIST AI RMF Alignment (MEASURE 2.2, 2.3, 4.1):"), " Demonstrates continuous post-deployment tracking against pre-defined thresholds, empirical separation of data pipeline anomalies from concept drift, and documented escalation ownership."))))), activeTab === 'explorer' && /*#__PURE__*/React.createElement("div", {
+    className: "bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
+    className: "text-base font-bold text-slate-900"
+  }, "Daily Inference & Ground-Truth Monitoring Log"), /*#__PURE__*/React.createElement("p", {
+    className: "text-xs text-slate-500 mt-0.5"
+  }, "Showing ", searchedRecords.length, " daily records matching active global filters. Exportable for offline Python/spreadsheet audit.")), /*#__PURE__*/React.createElement("div", {
+    className: "flex flex-wrap items-center gap-3"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "relative"
+  }, /*#__PURE__*/React.createElement(Search, {
+    className: "w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+  }), /*#__PURE__*/React.createElement("input", {
+    type: "text",
+    value: searchQuery,
+    onChange: e => setSearchQuery(e.target.value),
+    placeholder: "Search date, day, regime...",
+    className: "pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900"
+  })), /*#__PURE__*/React.createElement("button", {
+    onClick: handleExportCSV,
+    className: "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors cursor-pointer"
+  }, /*#__PURE__*/React.createElement(Download, {
+    className: "w-3.5 h-3.5"
+  }), "Export CSV (", searchedRecords.length, " rows)"))), /*#__PURE__*/React.createElement("div", {
+    className: "overflow-x-auto"
+  }, /*#__PURE__*/React.createElement("table", {
+    className: "w-full text-left border-collapse"
+  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
+    className: "border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+  }, /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-3"
+  }, "Date (Wk)"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-3"
+  }, "Day"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-3"
+  }, "Regime"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-3"
+  }, "T-1 Weather"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-3 text-right"
+  }, "Observed"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-3 text-right"
+  }, "Frozen Pred"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-3 text-right"
+  }, "Naive (T-7)"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-3 text-right"
+  }, "Frozen AE"), /*#__PURE__*/React.createElement("th", {
+    className: "py-3 px-3 text-right"
+  }, "Naive AE"))), /*#__PURE__*/React.createElement("tbody", {
+    className: "divide-y divide-slate-100 text-xs font-mono"
+  }, paginatedRecords.map(r => /*#__PURE__*/React.createElement("tr", {
+    key: r.id,
+    className: "hover:bg-slate-50"
+  }, /*#__PURE__*/React.createElement("td", {
+    className: "py-2.5 px-3 text-slate-800 whitespace-nowrap"
+  }, r.date, ' ', /*#__PURE__*/React.createElement("span", {
+    className: "text-slate-400 font-sans"
+  }, "(W", r.week, ")")), /*#__PURE__*/React.createElement("td", {
+    className: "py-2.5 px-3 font-sans"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: `px-2 py-0.5 rounded text-[11px] font-medium ${r.dayType === 'Weekend' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-700'}`
+  }, r.dayName, " \u2022 ", r.dayType)), /*#__PURE__*/React.createElement("td", {
+    className: "py-2.5 px-3 font-sans text-slate-600 whitespace-nowrap"
+  }, r.regime), /*#__PURE__*/React.createElement("td", {
+    className: "py-2.5 px-3 whitespace-nowrap"
+  }, r.isWeatherMissing ? /*#__PURE__*/React.createElement("span", {
+    className: "inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-sans font-medium bg-amber-50 text-amber-800 border border-amber-200"
+  }, /*#__PURE__*/React.createElement(CloudOff, {
+    className: "w-3 h-3"
+  }), " Missing (Imputed ", r.ingestedTemp, "\xB0C)") : /*#__PURE__*/React.createElement("span", {
+    className: "text-slate-600"
+  }, r.ingestedTemp, "\xB0C / ", r.ingestedPrecip, "mm")), /*#__PURE__*/React.createElement("td", {
+    className: "py-2.5 px-3 text-right font-semibold text-slate-900"
+  }, r.observedRentals), /*#__PURE__*/React.createElement("td", {
+    className: "py-2.5 px-3 text-right text-indigo-700 font-medium"
+  }, r.frozenPred), /*#__PURE__*/React.createElement("td", {
+    className: "py-2.5 px-3 text-right text-slate-500"
+  }, r.naivePred), /*#__PURE__*/React.createElement("td", {
+    className: "py-2.5 px-3 text-right"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: `px-1.5 py-0.5 rounded font-bold ${r.frozenAbsError > maeThreshold ? 'bg-rose-100 text-rose-700' : 'text-slate-800'}`
+  }, r.frozenAbsError)), /*#__PURE__*/React.createElement("td", {
+    className: "py-2.5 px-3 text-right text-slate-500"
+  }, r.naiveAbsError)))))), /*#__PURE__*/React.createElement("div", {
+    className: "px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-600"
+  }, /*#__PURE__*/React.createElement("div", null, "Page ", /*#__PURE__*/React.createElement("span", {
+    className: "font-semibold text-slate-900"
+  }, currentPage), " of", ' ', /*#__PURE__*/React.createElement("span", {
+    className: "font-semibold text-slate-900"
+  }, totalPages)), /*#__PURE__*/React.createElement("div", {
+    className: "flex items-center gap-2"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setCurrentPage(p => Math.max(1, p - 1)),
+    disabled: currentPage === 1,
+    className: "inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+  }, /*#__PURE__*/React.createElement(ChevronLeft, {
+    className: "w-3.5 h-3.5"
+  }), " Prev"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setCurrentPage(p => Math.min(totalPages, p + 1)),
+    disabled: currentPage === totalPages,
+    className: "inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+  }, "Next ", /*#__PURE__*/React.createElement(ChevronRight, {
+    className: "w-3.5 h-3.5"
+  })))))));
+}
+const rootElement = document.getElementById('root');
+const root = ReactDOM.createRoot(rootElement);
+root.render( /*#__PURE__*/React.createElement(App, null));</script>
+</body>
+</html>
