@@ -1,146 +1,68 @@
-# Data Analyst Portfolio — Abiodun Omoleke
+# Which gift products are bought together? Retail basket analysis
 
-Three end-to-end data analytics case studies, each covering the same full workflow—SQL analysis, a formula-driven Excel model, and a BI-style dashboard—applied to three different domains: retail sales, healthcare operations, and management consulting.
+![Dashboard](outputs/dashboard.png)
 
-| Project | Domain | Headline Finding |
-|---------|--------|------------------|
-| [01-sales-analytics](01-sales-analytics/) | Retail Sales | Revenue grew **13.9% YoY** while margin improved. Wholesale represents only **20%** of orders but generates **66.6%** of revenue. |
-| [02-healthcare-analytics](02-healthcare-analytics/) | Healthcare Operations | 30-day readmission rate is **7.1%**. Diagnosis and department predict risk more strongly than age. |
-| [03-management-consulting](03-management-consulting/) | Management Consulting | One business unit is operating at breakeven while another is declining, highlighting profitability differences between business units rather than regions. |
+A portfolio project for a fictional gift retailer that wants bundle ideas. It finds products bought together in the UCI Online Retail data and recommends two pairs for a small future test.
 
----
+**Short answer:** test **Round Snack Boxes Set of 4 Woodland + Spaceboy Lunch Box** and **Set of 4 Knick Knack Tins Doily + Set of 3 Regency Cake Tins**. Both appear together about three times as often as their individual popularity predicts. Co-purchasing does not prove a discount would lift sales; the data has no cost or stock information.
 
-# Dashboard Portfolio
+## Scope
+- **Data:** UCI Online Retail, Germany only, September to November 2011 (three complete months)
+- **Result:** 161 eligible invoices, 1,065 distinct products, 120 pairs seen at least 5 times
+- **Skills shown:** data cleaning, SQL (CTEs, self-joins, window functions), Python (pandas, matplotlib), dashboard design, decision-focused reporting
 
-## 🛒 Retail Sales Dashboard
+## Method
+1. Drop CustomerID on load. It is never used.
+2. Separate C-prefix cancellations; exclude non-positive quantities or prices and non-product codes.
+3. Build one distinct product list per invoice, so multiple units don't inflate pair counts.
+4. For each pair, count invoices containing both. **Support** = that count ÷ all eligible invoices.
+5. Compare with individual popularity using **lift** = pair support ÷ (support A × support B) and confidence.
+6. Separate design-variant pairs (same item, another design) from cross-product pairs, and recommend only the latter.
 
-<p align="center">
-  <img src="sales_dashboard_preview.png" alt="Retail Sales Dashboard" width="100%">
-</p>
+## Findings
+- The most frequent pairs are mostly the same item in two designs, such as two Charlotte bag designs (11 invoices). They show multi-design buying, not bundle ideas.
+- Two cross-product pairs stand out:
 
----
+| Pair | Invoices | Support | Lift | First-item buyers who add the second |
+|---|---|---|---|---|
+| Round Snack Boxes Set of 4 Woodland + Spaceboy Lunch Box | 9 | 5.6% | 2.8× | 28% |
+| Set of 4 Knick Knack Tins Doily + Set of 3 Regency Cake Tins | 7 | 4.3% | 3.9× | 39% |
 
-## 🏥 Hospital Readmission Dashboard
+Full write-up: [docs/decision_brief.md](docs/decision_brief.md). Cleaning decisions: [docs/cleaning_notes.md](docs/cleaning_notes.md).
 
-<p align="center">
-  <img src="healthcare_dashboard_preview.png" alt="Hospital Readmission Dashboard" width="100%">
-</p>
+## Limitations
+- Small sample: each recommended pair rests on 7–9 invoices, so lift is unstable.
+- No cost, margin or stock data, so profitability and availability are unknown.
+- One country and one season; many orders look like trade buyers. Data are from 2010–2011.
 
----
-
-## 📊 Business Profitability Dashboard
-
-<p align="center">
-  <img src="consulting_dashboard_preview.png" alt="Business Profitability Dashboard" width="100%">
-</p>
-
----
-
-# About
-
-I'm a data analyst with a background spanning procurement & logistics, marketing management, and hospitality, now focused on data analytics. I hold Microsoft and LinkedIn certifications in Data Analysis and Business Analysis and I'm currently seeking remote Data Analyst opportunities.
-
-**LinkedIn**
-
-https://www.linkedin.com/in/abiodunomoleke/
-
----
-
-# What This Portfolio Demonstrates
-
-### SQL
-- Database schema design
-- Aggregation and analytical queries
-- Time-series analysis
-- Year-over-year comparisons
-- Cohort filtering
-- Window functions
-- Business KPI calculations
-
-### Excel
-- Formula-driven dashboards
-- SUMIFS
-- COUNTIFS
-- AVERAGEIFS
-- Dynamic KPI calculations
-- Native Excel charts
-- No hardcoded summaries
-
-### Dashboard Design
-- Interactive dashboards
-- KPI cards
-- Trend analysis
-- Regional comparisons
-- Category breakdowns
-- Browser-based filtering
-- Power BI/Tableau style layouts
-
-### Business Analysis
-Each project begins with a business problem and concludes with actionable recommendations supported by quantitative analysis.
-
----
-
-# Repository Structure
-
-```text
-data-analyst-portfolio/
+## Repo structure
+```
 ├── README.md
-├── PUBLISHING.md
-├── images/
-│   ├── sales_dashboard_preview.png
-│   ├── healthcare_dashboard_preview.png
-│   └── consulting_dashboard_preview.png
-├── 01-sales-analytics/
-│   ├── README.md
-│   ├── data/
-│   ├── sql/
-│   ├── excel/
-│   └── dashboard/
-├── 02-healthcare-analytics/
-│   ├── README.md
-│   ├── data/
-│   ├── sql/
-│   ├── excel/
-│   └── dashboard/
-└── 03-management-consulting/
-    ├── README.md
-    ├── data/
-    ├── sql/
-    ├── excel/
-    └── dashboard/
+├── data/                  # put Online_Retail.xlsx here (not committed)
+├── src/
+│   ├── bundle_analysis.py # Python pipeline -> CSVs + dashboard
+│   └── load_to_sqlite.py  # loads the data into SQLite for the SQL version
+├── sql/bundle_analysis.sql
+├── outputs/               # dashboard.png, pairs.csv, cleaning_log.csv, ten_invoices.csv
+└── docs/                  # decision_brief.md, cleaning_notes.md
 ```
 
----
+## Reproduce
+```bash
+pip install -r requirements.txt
+# 1. Download Online_Retail.xlsx from the UCI link below into data/
 
-# A Note on the Data
+# Python version (writes the dashboard and CSVs to outputs/)
+python src/bundle_analysis.py --file data/Online_Retail.xlsx --country Germany --start 2011-09 --end 2011-11 --out outputs
 
-All datasets in this portfolio are **synthetically generated** for demonstration purposes. Although they are not sourced from real organizations, they were designed to mimic realistic business scenarios, seasonal trends, operational patterns, and financial behaviour.
+# SQL version
+python src/load_to_sqlite.py data/Online_Retail.xlsx data/retail.db
+sqlite3 data/retail.db < sql/bundle_analysis.sql
+```
+The SQL and Python versions were cross-checked: all 120 pairs match on invoice counts, support and lift. The SQL version does not tag design-variant pairs; that step is in Python only.
 
-Every KPI, chart, and insight presented throughout the projects is calculated directly from the underlying data using SQL and Excel.
-
----
-
-# Quick Start
-
-Each project is fully self-contained.
-
-1. Read the project's **README.md** for the business case and insights.
-2. Explore the **Excel workbook** in the `excel/` folder.
-3. Open the interactive dashboard in the `dashboard/` folder.
-4. Import the CSV data into your preferred SQL database.
-5. Execute the SQL scripts located in the `sql/` folder.
-
----
-
-## Skills Demonstrated
-
-- SQL
-- Excel
-- Data Cleaning
-- Data Visualization
-- Dashboard Design
-- Business Intelligence
-- Data Storytelling
-- KPI Reporting
-- Trend Analysis
-- Business Analysis
+## Credit and privacy
+- Data: Chen, D. (2015). *Online Retail*. UCI Machine Learning Repository. https://archive.ics.uci.edu/dataset/352/online+retail (CC BY 4.0)
+- Customer IDs are dropped on load and appear nowhere in this repo.
+- The retailer is fictional; the data are real 2010–2011 transactions from a UK-based online retailer.
+- Code is MIT licensed (see LICENSE); the dataset keeps its own licence.
